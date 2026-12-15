@@ -182,26 +182,39 @@ const shopIcon=b=>b.c?`<div style="width:56px;height:56px;box-sizing:border-box;
 function addShop(s){const ll=s.ll;
    L.marker(ll,{icon:L.divIcon({html:shopIcon(s.b),className:'mk',iconSize:[56,56],iconAnchor:[28,28]})}).bindPopup(()=>{const d=me?Math.round(map.distance(me,ll)):'?',cd=S.shops[s.id]>Date.now()-6e5;
     return`<b>${esc(s.n)}</b><br>距離 ${d} m<br><button class="b" ${(d>100||cd)?'disabled':''} onclick="supply('${s.id}')">${cd?'冷卻中':d>100?'需在100m內':'補給'}</button>`}).addTo(shopL)}
-function fakeShops(){lastFetch=me;shopL.clearLayers();shops=[];const k=111320*Math.cos(me[0]*Math.PI/180);
- [[30,40],[-90,20],[150,-60],[-60,-70]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],b:BR[i],n:BR[i].k+' 測試店'};shops.push(s);addShop(s)});toast('測試模式：已生成 4 間假超商')}
+const arenaL=L.layerGroup().addTo(map);let arenas=[];
+const AK={temple:['宮廟','#c0392b'],buddha:['佛寺','#b7791f'],church:['教會','#2b6cb0']};
+function arenaKind(g){const r=g.religion||'',n=g.name||'';
+ if(r)return r=='christian'?'church':r=='buddhist'?'buddha':/taoist|chinese_folk/.test(r)?'temple':null;
+ return /清真/.test(n)?null:/教會|教堂|天主堂|聖堂/.test(n)?'church':/寺|禪|精舍|佛/.test(n)?'buddha':/宮|廟|壇|殿/.test(n)?'temple':null}
+const beaten=id=>(S.arenas||{})[id]==today();
+function addArena(a){arenas.push(a);const[k,c]=AK[a.kind];
+ L.marker(a.ll,{icon:L.divIcon({html:`<div style="width:52px;height:52px;box-sizing:border-box;border-radius:50%;border:3px solid #ffd54a;background:${c};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:bold 12px sans-serif"><span style="font-size:20px">⚔️</span>${k}</div>`,className:'mk',iconSize:[52,52],iconAnchor:[26,26]})}).bindPopup(()=>{const d=me?Math.round(map.distance(me,a.ll)):'?',done=beaten(a.id);
+  return`<b>${esc(a.n)}</b><br>${k}擂台｜距離 ${d} m<br><button class="b" ${(d>100||done)?'disabled':''} onclick="challenge('${a.id}')">${done?'今日已挑戰成功':d>100?'需在100m內':'挑戰擂台'}</button>`}).addTo(arenaL)}
+function challenge(id){const a=arenas.find(x=>x.id==id);if(!a||!me||map.distance(me,a.ll)>100)return toast('距離太遠');if(beaten(id))return toast('今天已挑戰成功');
+ const sc=1+S.kills/15,sp=IMG.boss[R(0,IMG.boss.length-1)],hp=Math.round(R(50,90)*sc*3);
+ map.closePopup();battle({boss:true,arena:id,img:sp[0],em:'擂台守衛',e:sp[1],hp,mhp:hp,at:Math.round(R(8,18)*sc*1.5),df:Math.round(R(4,12)*sc*1.5),dx:R(5,15)})}
+function fakeShops(){lastFetch=me;shopL.clearLayers();shops=[];arenaL.clearLayers();arenas=[];const k=111320*Math.cos(me[0]*Math.PI/180);
+ [[30,40],[-90,20],[150,-60],[-60,-70]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],b:BR[i],n:BR[i].k+' 測試店'};shops.push(s);addShop(s)});[['temple',60,-30],['buddha',-40,-70],['church',80,80]].forEach(([kind,y,x])=>addArena({id:'a'+kind,kind,ll:[me[0]+y/111320,me[1]+x/k],n:AK[kind][0]+'測試擂台'}));toast('測試模式：已生成 4 間假超商、3 座擂台')}
 const OP=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 let shopBusy=false,shopRetry=0;
 async function fetchShops(){if(shopBusy||Date.now()<shopRetry)return;shopBusy=true;const at=me;
- const a=`(around:1500,${at[0]},${at[1]})`,n='7-?(11|ELEVEN)|統一超商|全家|Family ?Mart|萊爾富|Hi-?Life|OK ?(超商|mart)|來來超商',q=`[out:json][timeout:20];(nwr["name"~"${n}",i]${a};nwr["brand"~"${n}",i]${a};);out center;`;
+ const a=`(around:1500,${at[0]},${at[1]})`,n='7-?(11|ELEVEN)|統一超商|全家|Family ?Mart|萊爾富|Hi-?Life|OK ?(超商|mart)|來來超商',q=`[out:json][timeout:20];(nwr["name"~"${n}",i]${a};nwr["brand"~"${n}",i]${a};nwr["amenity"="place_of_worship"]${a};);out center;`;
  let err='';
  for(const url of OP){const c=new AbortController(),tm=setTimeout(()=>c.abort(),25000);
   try{const r=await fetch(url,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});
    if(!r.ok)throw Error('HTTP '+r.status);
    const j=await r.json();if(j.remark&&!j.elements.length)throw Error('伺服器逾時');
-   shopL.clearLayers();const seen={};shops=[];
+   shopL.clearLayers();arenaL.clearLayers();const seen={};shops=[];arenas=[];
    j.elements.forEach(e=>{const g=e.tags||{},ll=e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon],b=brandOf(g),key=e.type+e.id;
+    if(g.amenity=='place_of_worship'){const kind=arenaKind(g);if(ll[0]&&kind&&!seen[key]){seen[key]=1;addArena({id:e.type[0]+e.id,kind,ll,n:g.name||AK[kind][0]})}return}
     if(!ll[0]||!b||seen[key]||(g.shop?g.shop!='convenience':g.amenity||g.highway))return;seen[key]=1;
     const s={id:e.type[0]+e.id,ll,b,n:g.name||b.k};shops.push(s);addShop(s)});
-   lastFetch=at;shopBusy=false;return toast('找到 '+shops.length+' 間超商')}
+   lastFetch=at;shopBusy=false;return toast('找到 '+shops.length+' 間超商、'+arenas.length+' 座擂台')}
   catch(x){err=x.name=='AbortError'?'連線逾時':x.message}
   finally{clearTimeout(tm)}}
  shopBusy=false;shopRetry=Date.now()+60000;setTimeout(()=>{if(!lastFetch||map.distance(me,lastFetch)>800)fetchShops()},61000);
- toast('超商載入失敗（'+err+'），1 分鐘後重試')}
+ toast('地點載入失敗（'+err+'），1 分鐘後重試')}
 function supply(id){const s=shops.find(x=>x.id==id);if(!s||!me||map.distance(me,s.ll)>100)return toast('距離太遠');
  S.shops[id]=Date.now();Q().shop++;sfx('supply');S.hp=Math.min(9,S.hp+2);S.mp=Math.min(9,S.mp+2);save();hud();map.closePopup();toast('補給成功：HP/MP 藥水各 +2')}
 const TEST=/[?&]test/.test(location.search);
@@ -277,24 +290,26 @@ function payout(w){const c=cur();sfx(w?'win':'lose');S.gold+=w?150:30;const t=c?
 /* ===== PvE 戰鬥 ===== */
 let B=null;
 function battle(m){const c=cur();if(!c)return toast('請先新增相片角色');if(c.hp<=0)return toast('角色昏厥，請在背包使用藥水');
- B={m,c,log:[`遭遇 ${m.em}（${EL[m.e][1]}）！`],over:0};auto=false;setTrack(m.boss?'boss':'battle');sfx(m.boss?'boss':'enc');drawB();$('#bt').hidden=0}
-let auto=false;
+ B={m,c,log:[`遭遇 ${m.em}（${EL[m.e][1]}）！`],over:0};setTrack(m.boss?'boss':'battle');sfx(m.boss?'boss':'enc');drawB();$('#bt').hidden=0;queueAuto()}
+let auto=!!S.auto,autoT=0;
+function queueAuto(){clearTimeout(autoT);if(auto&&B&&!B.over)autoT=setTimeout(autoAct,700)}
+function toggleAuto(){auto=!auto;S.auto=auto?1:0;save();drawB();queueAuto()}
 function drawB(){const{m,c,log,over}=B;$('#btp').innerHTML=`<div style="text-align:center">${m.boss?'👑 BOSS ':''}<small>${EO(m.e)}${EL[m.e][0]}屬 HP ${Math.max(0,m.hp)}/${m.mhp}</small></div>
 <div class="big ${B.tE?'sh':''}" style="position:relative">${m.img?`<img class="bs" src="${m.img}">`:m.em}<span class="fl">${B.tE||''}</span>${B.fxE?`<img class="fx" src="${B.fxE}">`:''}</div>${bar(m.hp,m.mhp,'#ff6b5a')}
 <div class="row ${B.tM?'sh':''}" style="position:relative"><img src="${esc(c.img)}"><div style="flex:1"><b>${esc(c.name)}</b><br>${stat(c)}</div><span class="fl" style="left:75%">${B.tM||''}</span>${B.fxM?`<img class="fx" style="left:25%" src="${B.fxM}">`:''}</div>
 <div id="log">${log.slice(-8).join('<br>')}</div>
-<div>${over?`<button class="b" onclick="endB()">離開</button>`:`<button class="b" onclick="act('at')">攻擊</button><button class="b" onclick="act('sk')">技能(MP15)</button><button class="b g" onclick="act('hp')">HP藥 ${S.hp}</button><button class="b g" onclick="act('mp')">MP藥 ${S.mp}</button><button class="b g" onclick="auto=!auto;drawB();autoAct()">🔁自動${auto?'ON':'OFF'}</button><button class="b g" onclick="endB()">逃跑</button>`}</div>`;
+<div>${over?`<button class="b" onclick="endB()">離開</button>`:`<button class="b" onclick="act('at')">攻擊</button><button class="b" onclick="act('sk')">技能(MP15)</button><button class="b g" onclick="act('hp')">HP藥 ${S.hp}</button><button class="b g" onclick="act('mp')">MP藥 ${S.mp}</button><button class="b g" onclick="toggleAuto()">🔁自動${auto?'ON':'OFF'}</button><button class="b g" onclick="endB()">逃跑</button>`}</div>`;
  const l=$('#log');l.scrollTop=1e5}
 function autoAct(){if(!auto||!B||B.over)return;const c=B.c;if(c.hp<c.mhp*.3&&S.hp>0)act('hp');else if(c.mp>=15)act('sk');else act('at')}
-function endB(){B=null;$('#bt').hidden=1;save();hud();setTrack('map')}
+function endB(){clearTimeout(autoT);B=null;$('#bt').hidden=1;save();hud();setTrack('map')}
 function act(k){if(!B||B.over)return;const{m,c}=B,L=B.log;B.tE=B.tM=B.fxE=B.fxM='';
  if(k=='hp'||k=='mp'){if(S[k]<1)return toast('沒有藥水');S[k]--;if(k=='hp')c.hp=Math.min(c.mhp,c.hp+60);else c.mp=Math.min(c.mmp,c.mp+40);L.push('🧪 使用藥水');sfx('heal')}
  else{let mul=1;if(k=='sk'){if(c.mp<15)return toast('MP不足');c.mp-=15;mul=1.9}
   const[d,t]=dmg(eff(c),m,mul);m.hp-=d;B.tE=d?'-'+d+(t?' '+t:''):'MISS';B.fxE=d?(k=='sk'?IMG.fxe[c.e]:IMG.slash):'';sfx(!d?'miss':t?'crit':k=='sk'?'sk':'atk');L.push(`${esc(c.name)} ${k=='sk'?'技能':'攻擊'} ${d||'MISS'} ${t}`)}
  if(m.hp<=0){B.over=1;S.kills++;let r='';if(R(1,100)<40){S.hp=Math.min(9,S.hp+1);r+=' 🧪+1'}if(R(1,100)<40){S.mp=Math.min(9,S.mp+1);r+=' 🔷+1'}
-  if((m.boss||R(1,100)<35)&&S.items.length<80){const it=mkItem(m.boss?1:0);S.items.push(it);r+=' 🎁'+itm(it)}r+=reward(m,c);L.push('🏆 勝利！'+r);setTrack(null);sfx('win',.1);if(/🎉/.test(r))sfx('lvl',1.7);else if(/🎁/.test(r))sfx('drop',1.5);monL.removeLayer(m.mk);mons=mons.filter(x=>x!=m)}
+  if((m.boss||R(1,100)<35)&&S.items.length<80){const it=mkItem(m.boss?1:0);S.items.push(it);r+=' 🎁'+itm(it)}r+=reward(m,c);L.push('🏆 勝利！'+r);setTrack(null);sfx('win',.1);if(/🎉/.test(r))sfx('lvl',1.7);else if(/🎁/.test(r))sfx('drop',1.5);if(m.arena){(S.arenas=S.arenas||{})[m.arena]=today()}else{monL.removeLayer(m.mk);mons=mons.filter(x=>x!=m)}}
  else{const[d,t]=dmg(m,eff(c));c.hp-=d;B.tM=d?'-'+d+(t?' '+t:''):'MISS';B.fxM=d?IMG.claw:'';sfx(d?'hurt':'miss',.3);d&&navigator.vibrate&&navigator.vibrate(40);L.push(`${m.em} 反擊 ${d||'MISS'} ${t}`);if(c.hp<=0){c.hp=0;B.over=1;L.push('💀 角色昏厥');setTrack(null);sfx('lose',.4)}}
- save();hud();drawB();if(auto&&!B.over)setTimeout(autoAct,700)}
+ save();hud();drawB();queueAuto()}
 
 /* ===== 1–8 人房間（PeerJS，房主為權威） ===== */
 let peer=null,conns={},room=null,cdUntil=0,hostConn=null;
