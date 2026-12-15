@@ -162,7 +162,8 @@ else{osm.addTo(map);let sw=0;osm.on('tileerror',()=>{if(sw++==3){map.removeLayer
 const monL=L.layerGroup().addTo(map),shopL=L.layerGroup().addTo(map),phL=L.layerGroup().addTo(map);
 const ic=(h,c='em')=>L.divIcon({html:h,className:c,iconSize:[36,36],iconAnchor:[18,18]});
 const meM=L.marker([0,0],{icon:ic('🧍'),zIndexOffset:1000});
-function updMe(){const c=cur(),h=IMG.hero[S.av||0]||IMG.hero[0];meM.setIcon(L.divIcon({className:'',iconSize:[60,64],iconAnchor:[30,56],html:`<div class="pm"><img class="hero" src="${h}">${c?`<img class="pb" src="${esc(c.img)}"><i>${EL[c.e][1]}</i>`:''}</div>`}))}
+const FRONT=[0,2,5,6,8,13];
+function updMe(){const c=cur(),h=IMG.hero[FRONT.includes(S.av)?S.av:FRONT[0]];meM.setIcon(L.divIcon({className:'',iconSize:[60,64],iconAnchor:[30,56],html:`<div class="pm"><img class="hero" src="${h}">${c?`<img class="pb" src="${esc(c.img)}"><i>${EL[c.e][1]}</i>`:''}</div>`}))}
 let me=null,mons=[],lastSpawn=null,lastFetch=null,shops=[];
 function hud(){$('#hud').innerHTML=`<span><img class="ui" src="${IMG.uhp}"> ${S.hp}</span><span><img class="ui" src="${IMG.ump}"> ${S.mp}</span><span><img class="ui" src="${IMG.uc}"> ${S.gold}</span><span>🏆 ${S.kills}</span><span onclick="toggleMute()">${S.mute?'🔇':'🔊'}</span>`+(TEST?`<span onclick="testCard()">🧪+角色</span><span onclick="S.hp=9;S.mp=9;save();hud()">+藥水</span><span onclick="for(let i=0;i<3;i++)S.items.push(mkItem());save();toast('+3 裝備')">+裝備</span>`:'')}
 const BOSS=['🐉','👾','💀','🦑'];
@@ -254,7 +255,7 @@ function mkCard(nn){const n=(typeof nn=='string'?nn:$('#nm').value).trim()||'無
 function stat(c){return`<small>Lv${c.lv} ${EO(c.e)}${EL[c.e][0]}屬 ｜ AT ${sv(c,'w','at')} DF ${sv(c,'a','df')} DX ${sv(c,'x','dx')}</small>${bar(c.hp,c.mhp,'#ff6b5a')}${bar(c.mp,c.mmp,'#5aa9ff')}<small>HP ${c.hp}/${c.mhp} MP ${c.mp}/${c.mmp}</small>${bar(c.xp,need(c.lv),'#ffb83d')}`}
 function P_bag(){openS(`<h3>背包</h3><p>🧪 HP藥水 ${S.hp} ｜ 🔷 MP藥水 ${S.mp} ｜ 🎁 裝備 ${S.items.length}</p>`+
  (S.cards.map(c=>`<div class="row ${c.id==S.sel?'sel':''}"><img src="${esc(c.img)}"><div style="flex:1"><b>${esc(c.name)}</b><br>${stat(c)}
- <button class="b g" onclick="selC('${c.id}')">出戰</button><button class="b g" onclick="P_eq('${c.id}')">裝備</button><button class="b g" onclick="heal('${c.id}','hp')">用HP藥</button><button class="b g" onclick="heal('${c.id}','mp')">用MP藥</button><button class="b g" onclick="del('${c.id}')">刪除</button></div></div>`).join('')||'<p>還沒有角色，先按「新增」。</p>')+`<h3>主角造型</h3><div>${IMG.hero.map((h,i)=>`<img src="${h}" class="hs ${i==(S.av||0)?'on':''}" onclick="S.av=${i};save();updMe();P_bag()">`).join('')}</div>`,'bag')}
+ <button class="b g" onclick="selC('${c.id}')">出戰</button><button class="b g" onclick="P_eq('${c.id}')">裝備</button><button class="b g" onclick="heal('${c.id}','hp')">用HP藥</button><button class="b g" onclick="heal('${c.id}','mp')">用MP藥</button><button class="b g" onclick="del('${c.id}')">刪除</button></div></div>`).join('')||'<p>還沒有角色，先按「新增」。</p>')+`<h3>主角造型</h3><div>${FRONT.map(i=>[IMG.hero[i],i]).map(([h,i])=>`<img src="${h}" class="hs ${i==(FRONT.includes(S.av)?S.av:FRONT[0])?'on':''}" onclick="S.av=${i};save();updMe();P_bag()">`).join('')}</div>`,'bag')}
 function selC(id){S.sel=id;save();updMe();renderPh();P_bag();toast('已出戰，角色會跟著你移動')}
 function heal(id,k){const c=S.cards.find(x=>x.id==id);if(S[k]<1)return toast('沒有藥水');S[k]--;sfx('heal');
  if(k=='hp')c.hp=Math.min(c.mhp,c.hp+60);else c.mp=Math.min(c.mmp,c.mmp>c.mp+40?c.mp+40:c.mmp);save();hud();P_bag()}
