@@ -85,10 +85,12 @@ const bn=(c,k)=>{const i=itemOf(c,k);return i?iv(i):0};
 const eff=c=>({e:c.e,at:c.at+bn(c,'w'),df:c.df+bn(c,'a'),dx:c.dx+bn(c,'x')});
 const sv=(c,k,f)=>c[f]+(bn(c,k)?`<b style="color:#ffb83d">+${bn(c,k)}</b>`:'');
 const itm=i=>`<span style="color:${RAR[i.r][1]}">${i.s!=null&&IMG[i.k][i.s]?`<img class="ic" src="${IMG[i.k][i.s]}">`:esc(i.em)} ${esc(i.n)} ${i.r?RAR[i.r][0]:''} +${iv(i)}${SL[i.k][1].toUpperCase()}${i.u?' ⬆'+i.u:''}</span>`;
+function lamp(i,c){if(!c)return'';const o=itemOf(c,i.k);if(o&&o.id==i.id)return'';const d=iv(i)-(o?iv(o):0);
+ return` <b style="white-space:nowrap">${d>0?'🟢 較好 +'+d:d<0?'🔴 較差 '+d:'🟡 相同'}${o?'':'（目前空欄）'}</b>`}
 function P_eq(id){const c=S.cards.find(x=>x.id==id);if(!c)return;c.eq=c.eq||{};
  openS(`<h3>${esc(c.name)} 的裝備</h3>`+Object.keys(SL).map(k=>{const cu=itemOf(c,k);
   return`<div class="row"><div style="flex:1"><b>${SL[k][0]}</b>：${cu?itm(cu)+` <button class="b g" onclick="uneq('${id}','${k}')">卸下</button><button class="b g" onclick="enh('${cu.id}','${id}')">強化💰${50*((cu.u||0)+1)}</button>`:'<small>未裝備</small>'}</div></div>`+
-  S.items.filter(i=>i.k==k&&i.id!=c.eq[k]).map(i=>`<div class="row"><div style="flex:1">${itm(i)}</div><button class="b" onclick="eq('${id}','${i.id}')">裝備</button><button class="b g" onclick="enh('${i.id}','${id}')">強化💰${50*((i.u||0)+1)}</button><button class="b g" onclick="dropI('${i.id}','${id}')">丟棄</button></div>`).join('')}).join('')+`<button class="b g" onclick="P_bag()">返回</button>`,'eq')}
+  S.items.filter(i=>i.k==k&&i.id!=c.eq[k]).sort((a,b)=>iv(b)-iv(a)).map(i=>`<div class="row"><div style="flex:1">${itm(i)}<br><small>${lamp(i,c)}</small></div><button class="b" onclick="eq('${id}','${i.id}')">裝備</button><button class="b g" onclick="enh('${i.id}','${id}')">強化💰${50*((i.u||0)+1)}</button><button class="b g" onclick="dropI('${i.id}','${id}')">丟棄</button></div>`).join('')}).join('')+`<button class="b g" onclick="P_bag()">返回</button>`,'eq')}
 function eq(id,iid){const it=S.items.find(i=>i.id==iid);S.cards.forEach(c=>{if(c.eq&&c.eq[it.k]==iid)delete c.eq[it.k]});const c=S.cards.find(x=>x.id==id);c.eq=c.eq||{};c.eq[it.k]=iid;sfx('equip');save();P_eq(id)}
 function uneq(id,k){const c=S.cards.find(x=>x.id==id);delete c.eq[k];save();P_eq(id)}
 function dropI(iid,id){S.items=S.items.filter(i=>i.id!=iid);S.cards.forEach(c=>{if(c.eq)for(const k in c.eq)if(c.eq[k]==iid)delete c.eq[k]});save();P_eq(id)}
@@ -276,7 +278,7 @@ function enh(iid,id){const i=S.items.find(x=>x.id==iid),u=i.u||0;if(u>=5)return 
  S.gold-=p;if(Math.random()<[1,.9,.75,.6,.4][u]){i.u=u+1;toast('✨ 強化成功！');sfx('enhOK')}else{toast('強化失敗（裝備不會損毀）');sfx('enhNo')};save();hud();P_eq(id)}
 const isEq=i=>S.cards.some(c=>c.eq&&Object.values(c.eq).includes(i.id)),price=i=>[10,40,120][i.r]+(i.u||0)*30;
 function P_shop(){openS(`<h3>商店　💰${S.gold}</h3>`+[['hp','🧪 HP藥水',30],['mp','🔷 MP藥水',30],['rev','💊 全隊回滿',80]].map(x=>`<div class="row"><div style="flex:1">${x[1]} <small>${x[2]}💰</small></div><button class="b" onclick="buy('${x[0]}',${x[2]})">購買</button></div>`).join('')+
- `<h3>出售裝備</h3>`+(S.items.filter(i=>!isEq(i)).map(i=>`<div class="row"><div style="flex:1">${itm(i)}</div><button class="b g" onclick="sell('${i.id}')">賣 ${price(i)}💰</button></div>`).join('')||'<small>沒有可出售的裝備（已裝備的不能賣）</small>'),'shop')}
+ `<h3>出售裝備</h3>`+(S.items.filter(i=>!isEq(i)).map(i=>`<div class="row"><div style="flex:1">${itm(i)}<br><small>${lamp(i,cur())}</small></div><button class="b g" onclick="sell('${i.id}')">賣 ${price(i)}💰</button></div>`).join('')||'<small>沒有可出售的裝備（已裝備的不能賣）</small>'),'shop')}
 function buy(k,p){if(S.gold<p)return toast('金幣不足');if(k=='rev')S.cards.forEach(c=>{c.hp=c.mhp;c.mp=c.mmp});else{if(S[k]>=9)return toast('藥水已達上限');S[k]++}S.gold-=p;sfx('coin');save();hud();P_shop()}
 function sell(id){const i=S.items.find(x=>x.id==id);if(!i)return;S.gold+=price(i);sfx('coin');S.items=S.items.filter(x=>x!=i);save();hud();P_shop()}
 const QS=[['kill','擊敗 10 隻怪獸',10,'💰100',()=>{S.gold+=100}],['walk','步行 500 公尺',500,'💰80 + 🧪1',()=>{S.gold+=80;S.hp=Math.min(9,S.hp+1)}],['shop','超商補給 1 次',1,'💰60 + 🔷2',()=>{S.gold+=60;S.mp=Math.min(9,S.mp+2)}]];
@@ -308,7 +310,7 @@ function act(k){if(!B||B.over)return;const{m,c}=B,L=B.log;B.tE=B.tM=B.fxE=B.fxM=
  else{let mul=1;if(k=='sk'){if(c.mp<15)return toast('MP不足');c.mp-=15;mul=1.9}
   const[d,t]=dmg(eff(c),m,mul);m.hp-=d;B.tE=d?'-'+d+(t?' '+t:''):'MISS';B.fxE=d?(k=='sk'?IMG.fxe[c.e]:IMG.slash):'';sfx(!d?'miss':t?'crit':k=='sk'?'sk':'atk');L.push(`${esc(c.name)} ${k=='sk'?'技能':'攻擊'} ${d||'MISS'} ${t}`)}
  if(m.hp<=0){B.over=1;S.kills++;let r='';if(R(1,100)<40){S.hp=Math.min(9,S.hp+1);r+=' 🧪+1'}if(R(1,100)<40){S.mp=Math.min(9,S.mp+1);r+=' 🔷+1'}
-  if((m.boss||R(1,100)<35)&&S.items.length<80){const it=mkItem(m.boss?1:0);S.items.push(it);r+=' 🎁'+itm(it)}r+=reward(m,c);L.push('🏆 勝利！'+r);setTrack(null);sfx('win',.1);if(/🎉/.test(r))sfx('lvl',1.7);else if(/🎁/.test(r))sfx('drop',1.5);if(m.arena){(S.arenas=S.arenas||{})[m.arena]=today()}else{monL.removeLayer(m.mk);mons=mons.filter(x=>x!=m)}}
+  if((m.boss||R(1,100)<35)&&S.items.length<80){const it=mkItem(m.boss?1:0);S.items.push(it);r+=' 🎁'+itm(it)+lamp(it,c)}r+=reward(m,c);L.push('🏆 勝利！'+r);setTrack(null);sfx('win',.1);if(/🎉/.test(r))sfx('lvl',1.7);else if(/🎁/.test(r))sfx('drop',1.5);if(m.arena){(S.arenas=S.arenas||{})[m.arena]=today()}else{monL.removeLayer(m.mk);mons=mons.filter(x=>x!=m)}}
  else{const[d,t]=dmg(m,eff(c));c.hp-=d;B.tM=d?'-'+d+(t?' '+t:''):'MISS';B.fxM=d?IMG.claw:'';sfx(d?'hurt':'miss',.3);d&&navigator.vibrate&&navigator.vibrate(40);L.push(`${m.em} 反擊 ${d||'MISS'} ${t}`);if(c.hp<=0){c.hp=0;B.over=1;L.push('💀 角色昏厥');setTrack(null);sfx('lose',.4)}}
  save();hud();drawB();queueAuto()}
 
