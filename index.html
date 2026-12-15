@@ -169,9 +169,10 @@ function updMe(){const c=cur(),h=IMG.hero[FRONT.includes(S.av)?S.av:FRONT[0]];me
 let me=null,mons=[],lastSpawn=null,lastFetch=null,shops=[];
 function hud(){$('#hud').innerHTML=`<span><img class="ui" src="${IMG.uhp}"> ${S.hp}</span><span><img class="ui" src="${IMG.ump}"> ${S.mp}</span><span><img class="ui" src="${IMG.uc}"> ${S.gold}</span><span>🏆 ${S.kills}</span><span onclick="toggleMute()">${S.mute?'🔇':'🔊'}</span>`+(TEST?`<span onclick="testCard()">🧪+角色</span><span onclick="S.hp=9;S.mp=9;save();hud()">+藥水</span><span onclick="for(let i=0;i<3;i++)S.items.push(mkItem());save();toast('+3 裝備')">+裝備</span>`:'')}
 const BOSS=['🐉','👾','💀','🦑'];
+const MONF=IMG.mon.filter((_,i)=>![1,4,13,15,25,28].includes(i));
 function mkMon(boss){const sc=1+S.kills/15,r=R(40,180),t=Math.random()*6.283,k=boss?1.5:1;
  const p=[me[0]+r*Math.cos(t)/111320,me[1]+r*Math.sin(t)/(111320*Math.cos(me[0]*Math.PI/180))],hp=Math.round(R(50,90)*sc*(boss?3:1));
- const pool=boss?IMG.boss:IMG.mon,sp=pool[R(0,pool.length-1)],z=boss?84:56;
+ const pool=boss?IMG.boss:MONF,sp=pool[R(0,pool.length-1)],z=boss?84:56;
  const m={boss,img:sp[0],em:boss?BOSS[R(0,3)]:MON[R(0,9)],e:sp[1],hp,mhp:hp,at:Math.round(R(8,18)*sc*k),df:Math.round(R(4,12)*sc*k),dx:R(5,15)};
  m.mk=L.marker(p,{icon:L.divIcon({html:`<img class="ms" src="${sp[0]}">`,className:'mk'+(boss?' boss':''),iconSize:[z,z],iconAnchor:[z/2,z/2]})}).on('click',()=>battle(m)).addTo(monL);mons.push(m)}
 function spawn(){monL.clearLayers();mons=[];lastSpawn=me;for(let i=0;i<7;i++)mkMon(i==0&&R(1,100)<35)}
