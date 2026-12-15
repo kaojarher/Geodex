@@ -69,6 +69,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=0;clearTimeout(to
 function beat(a,d){if((a==0&&d==2)||(a==1&&d==0)||(a==2&&d==1))return 1.5;
  if((d==0&&a==2)||(d==1&&a==0)||(d==2&&a==1))return .75;
  if((a==3&&d==4)||(a==4&&d==3))return 1.5;return 1}
+const potHp=c=>Math.max(60,Math.round(c.mhp*.4));
 function dmg(a,d,mul=1){if(Math.random()*100<d.dx*.8)return[0,'閃避'];
  let x=a.at*mul*beat(a.e,d.e)-d.df*.5;x*=.9+Math.random()*.2;const cr=Math.random()*100<a.dx*.6;if(cr)x*=1.5;
  return[Math.max(1,Math.round(x)),cr?'暴擊!':'']}
@@ -170,10 +171,10 @@ let me=null,mons=[],lastSpawn=null,lastFetch=null,shops=[];
 function hud(){$('#hud').innerHTML=`<span><img class="ui" src="${IMG.uhp}"> ${S.hp}</span><span><img class="ui" src="${IMG.ump}"> ${S.mp}</span><span><img class="ui" src="${IMG.uc}"> ${S.gold}</span><span>🏆 ${S.kills}</span><span onclick="toggleMute()">${S.mute?'🔇':'🔊'}</span>`+(TEST?`<span onclick="testCard()">🧪+角色</span><span onclick="S.hp=9;S.mp=9;save();hud()">+藥水</span><span onclick="for(let i=0;i<3;i++)S.items.push(mkItem());save();toast('+3 裝備')">+裝備</span>`:'')}
 const BOSS=['🐉','👾','💀','🦑'];
 const MONF=IMG.mon.filter((_,i)=>![1,4,13,15,25,28].includes(i));
-function mkMon(boss){const sc=1+S.kills/15,r=R(40,180),t=Math.random()*6.283,k=boss?1.5:1;
- const p=[me[0]+r*Math.cos(t)/111320,me[1]+r*Math.sin(t)/(111320*Math.cos(me[0]*Math.PI/180))],hp=Math.round(R(50,90)*sc*(boss?3:1));
+function mkMon(boss){const sc=1+Math.min(S.kills,240)/40,r=R(40,180),t=Math.random()*6.283,k=boss?1.25:1;
+ const p=[me[0]+r*Math.cos(t)/111320,me[1]+r*Math.sin(t)/(111320*Math.cos(me[0]*Math.PI/180))],hp=Math.round(R(50,90)*sc*(boss?2.5:1));
  const pool=boss?IMG.boss:MONF,sp=pool[R(0,pool.length-1)],z=boss?84:56;
- const m={boss,img:sp[0],em:boss?BOSS[R(0,3)]:MON[R(0,9)],e:sp[1],hp,mhp:hp,at:Math.round(R(8,18)*sc*k),df:Math.round(R(4,12)*sc*k),dx:R(5,15)};
+ const m={boss,img:sp[0],em:boss?BOSS[R(0,3)]:MON[R(0,9)],e:sp[1],hp,mhp:hp,at:Math.round(R(6,14)*sc*k),df:Math.round(R(3,9)*sc*k),dx:R(5,15)};
  m.mk=L.marker(p,{icon:L.divIcon({html:`<img class="ms" src="${sp[0]}">`,className:'mk'+(boss?' boss':''),iconSize:[z,z],iconAnchor:[z/2,z/2]})}).on('click',()=>battle(m)).addTo(monL);mons.push(m)}
 function spawn(){monL.clearLayers();mons=[];lastSpawn=me;for(let i=0;i<7;i++)mkMon(i==0&&R(1,100)<35)}
 const BR=[
@@ -196,8 +197,8 @@ function addArena(a){arenas.push(a);const[k,c]=AK[a.kind];
  L.marker(a.ll,{icon:L.divIcon({html:`<div style="width:52px;height:52px;box-sizing:border-box;border-radius:50%;border:3px solid #ffd54a;background:${c};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:bold 12px sans-serif"><span style="font-size:20px">⚔️</span>${k}</div>`,className:'mk',iconSize:[52,52],iconAnchor:[26,26]})}).bindPopup(()=>{const d=me?Math.round(map.distance(me,a.ll)):'?',done=beaten(a.id);
   return`<b>${esc(a.n)}</b><br>${k}擂台｜距離 ${d} m<br><button class="b" ${(d>100||done)?'disabled':''} onclick="challenge('${a.id}')">${done?'今日已挑戰成功':d>100?'需在100m內':'挑戰擂台'}</button>`}).addTo(arenaL)}
 function challenge(id){const a=arenas.find(x=>x.id==id);if(!a||!me||map.distance(me,a.ll)>100)return toast('距離太遠');if(beaten(id))return toast('今天已挑戰成功');
- const sc=1+S.kills/15,sp=IMG.boss[R(0,IMG.boss.length-1)],hp=Math.round(R(50,90)*sc*3);
- map.closePopup();battle({boss:true,arena:id,img:sp[0],em:'擂台守衛',e:sp[1],hp,mhp:hp,at:Math.round(R(8,18)*sc*1.5),df:Math.round(R(4,12)*sc*1.5),dx:R(5,15)})}
+ const sc=1+Math.min(S.kills,240)/40,sp=IMG.boss[R(0,IMG.boss.length-1)],hp=Math.round(R(50,90)*sc*2.5);
+ map.closePopup();battle({boss:true,arena:id,img:sp[0],em:'擂台守衛',e:sp[1],hp,mhp:hp,at:Math.round(R(6,14)*sc*1.25),df:Math.round(R(3,9)*sc*1.25),dx:R(5,15)})}
 function fakeShops(){lastFetch=me;shopL.clearLayers();shops=[];arenaL.clearLayers();arenas=[];const k=111320*Math.cos(me[0]*Math.PI/180);
  [[30,40],[-90,20],[150,-60],[-60,-70]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],b:BR[i],n:BR[i].k+' 測試店'};shops.push(s);addShop(s)});[['temple',60,-30],['buddha',-40,-70],['church',80,80]].forEach(([kind,y,x])=>addArena({id:'a'+kind,kind,ll:[me[0]+y/111320,me[1]+x/k],n:AK[kind][0]+'測試擂台'}));toast('測試模式：已生成 4 間假超商、3 座擂台')}
 const OP=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];
@@ -261,7 +262,7 @@ function P_bag(){openS(`<h3>背包</h3><p>🧪 HP藥水 ${S.hp} ｜ 🔷 MP藥�
  <button class="b g" onclick="selC('${c.id}')">出戰</button><button class="b g" onclick="P_eq('${c.id}')">裝備</button><button class="b g" onclick="heal('${c.id}','hp')">用HP藥</button><button class="b g" onclick="heal('${c.id}','mp')">用MP藥</button><button class="b g" onclick="del('${c.id}')">刪除</button></div></div>`).join('')||'<p>還沒有角色，先按「新增」。</p>')+`<h3>主角造型</h3><div>${FRONT.map(i=>[IMG.hero[i],i]).map(([h,i])=>`<img src="${h}" class="hs ${i==(FRONT.includes(S.av)?S.av:FRONT[0])?'on':''}" onclick="S.av=${i};save();updMe();P_bag()">`).join('')}</div>`,'bag')}
 function selC(id){S.sel=id;save();updMe();renderPh();P_bag();toast('已出戰，角色會跟著你移動')}
 function heal(id,k){const c=S.cards.find(x=>x.id==id);if(S[k]<1)return toast('沒有藥水');S[k]--;sfx('heal');
- if(k=='hp')c.hp=Math.min(c.mhp,c.hp+60);else c.mp=Math.min(c.mmp,c.mmp>c.mp+40?c.mp+40:c.mmp);save();hud();P_bag()}
+ if(k=='hp')c.hp=Math.min(c.mhp,c.hp+potHp(c));else c.mp=Math.min(c.mmp,c.mmp>c.mp+40?c.mp+40:c.mmp);save();hud();P_bag()}
 function del(id){if(!confirm('確定刪除？'))return;S.cards=S.cards.filter(c=>c.id!=id);if(S.sel==id)S.sel=null;save();updMe();renderPh();P_bag()}
 function P_save(){openS(`<h3>遊戲紀錄</h3><p><small>${S.cards.length} 個角色，擊敗 ${S.kills} 隻怪獸。</small></p>
 <button class="b" onclick="exp()">匯出 JSON</button><label class="b g">匯入 JSON<input type="file" accept=".json,application/json" hidden onchange="imp(this.files[0])"></label>`)}
@@ -285,15 +286,20 @@ function sell(id){const i=S.items.find(x=>x.id==id);if(!i)return;S.gold+=price(i
 const QS=[['kill','擊敗 10 隻怪獸',10,'💰100',()=>{S.gold+=100}],['walk','步行 500 公尺',500,'💰80 + 🧪1',()=>{S.gold+=80;S.hp=Math.min(9,S.hp+1)}],['shop','超商補給 1 次',1,'💰60 + 🔷2',()=>{S.gold+=60;S.mp=Math.min(9,S.mp+2)}]];
 function P_quest(){const q=Q();openS(`<h3>每日任務</h3>`+QS.map((x,i)=>{const v=Math.min(x[2],Math.floor(q[x[0]])),ok=v>=x[2],cl=q.claim[i];
  return`<div class="row"><div style="flex:1"><b>${x[1]}</b>${bar(v,x[2],'#ffb83d')}<small>${v}/${x[2]}　獎勵 ${x[3]}</small></div><button class="b" ${(!ok||cl)?'disabled':''} onclick="claimQ(${i})">${cl?'已領':'領取'}</button></div>`}).join('')+
- `<p><small>累計步行 ${Math.round(S.walk||0)} m｜每步行 100m，出戰角色回復 5% HP、3% MP</small></p>`,'quest')}
+ `<p><small>累計步行 ${Math.round(S.walk||0)} m｜每步行 100m，出戰角色回復 5% HP、3% MP｜放置時全隊每 10 秒回 2% HP、3% MP（離線最多計 1 小時），昏厥 3 分鐘後自動甦醒</small></p>`,'quest')}
 function claimQ(i){const q=Q();if(q.claim[i])return;q.claim[i]=1;QS[i][4]();sfx('coin');save();hud();P_quest()}
 let wh=0;function walk(a,b){if(!a)return;const d=map.distance(a,b);if(d<3||d>200)return;S.walk=(S.walk||0)+d;Q().walk+=d;wh+=d;
  if(wh>=100){wh=0;const c=cur();if(c&&c.hp>0){c.hp=Math.min(c.mhp,c.hp+Math.round(c.mhp*.05));c.mp=Math.min(c.mmp,c.mp+Math.round(c.mmp*.03))}save()}}
+function regen(){const now=Date.now();if(B&&!B.over){S.rt=now;return}
+ const n=Math.min(360,Math.floor((now-(S.rt||now))/10000));if(n<1){S.rt=S.rt||now;return}S.rt=now;let ch=0;
+ S.cards.forEach(c=>{if(c.hp<=0){if(!c.fd)c.fd=now-(n*10000);if(now-c.fd>=180000){c.hp=Math.max(1,Math.round(c.mhp*.2));delete c.fd;ch=1}return}
+  if(c.hp<c.mhp||c.mp<c.mmp){c.hp=Math.min(c.mhp,c.hp+Math.max(1,Math.round(c.mhp*.02))*n);c.mp=Math.min(c.mmp,c.mp+Math.max(1,Math.round(c.mmp*.03))*n);ch=1}});
+ if(ch){save();hud()}}
 function login(){if(S.login!=today()){S.login=today();S.gold+=50;S.hp=Math.min(9,S.hp+1);S.mp=Math.min(9,S.mp+1);save();setTimeout(()=>{toast('🎁 每日登入：💰50 + 藥水各1');sfx('coin')},600)}}
 function payout(w){const c=cur();sfx(w?'win':'lose');S.gold+=w?150:30;const t=c?gainXp(c,w?60:20):'';save();hud();toast((w?'🏆 勝利 💰150':'參與獎 💰30')+t)}
 /* ===== PvE 戰鬥 ===== */
 let B=null;
-function battle(m){const c=cur();if(!c)return toast('請先新增相片角色');if(c.hp<=0)return toast('角色昏厥，請在背包使用藥水');
+function battle(m){const c=cur();if(!c)return toast('請先新增相片角色');if(c.hp<=0)return toast('角色昏厥，請用藥水，或等待約3分鐘自動恢復');
  B={m,c,log:[`遭遇 ${m.em}（${EL[m.e][1]}）！`],over:0};setTrack(m.boss?'boss':'battle');sfx(m.boss?'boss':'enc');drawB();$('#bt').hidden=0;queueAuto()}
 let auto=!!S.auto,autoT=0;
 function queueAuto(){clearTimeout(autoT);if(auto&&B&&!B.over)autoT=setTimeout(autoAct,700)}
@@ -307,12 +313,12 @@ function drawB(){const{m,c,log,over}=B;$('#btp').innerHTML=`<div style="text-ali
 function autoAct(){if(!auto||!B||B.over)return;const c=B.c;if(c.hp<c.mhp*.3&&S.hp>0)act('hp');else if(c.mp>=15)act('sk');else act('at')}
 function endB(){clearTimeout(autoT);B=null;$('#bt').hidden=1;save();hud();setTrack('map')}
 function act(k){if(!B||B.over)return;const{m,c}=B,L=B.log;B.tE=B.tM=B.fxE=B.fxM='';
- if(k=='hp'||k=='mp'){if(S[k]<1)return toast('沒有藥水');S[k]--;if(k=='hp')c.hp=Math.min(c.mhp,c.hp+60);else c.mp=Math.min(c.mmp,c.mp+40);L.push('🧪 使用藥水');sfx('heal')}
+ if(k=='hp'||k=='mp'){if(S[k]<1)return toast('沒有藥水');S[k]--;if(k=='hp')c.hp=Math.min(c.mhp,c.hp+potHp(c));else c.mp=Math.min(c.mmp,c.mp+40);L.push('🧪 使用藥水');sfx('heal')}
  else{let mul=1;if(k=='sk'){if(c.mp<15)return toast('MP不足');c.mp-=15;mul=1.9}
   const[d,t]=dmg(eff(c),m,mul);m.hp-=d;B.tE=d?'-'+d+(t?' '+t:''):'MISS';B.fxE=d?(k=='sk'?IMG.fxe[c.e]:IMG.slash):'';sfx(!d?'miss':t?'crit':k=='sk'?'sk':'atk');L.push(`${esc(c.name)} ${k=='sk'?'技能':'攻擊'} ${d||'MISS'} ${t}`)}
  if(m.hp<=0){B.over=1;S.kills++;let r='';if(R(1,100)<40){S.hp=Math.min(9,S.hp+1);r+=' 🧪+1'}if(R(1,100)<40){S.mp=Math.min(9,S.mp+1);r+=' 🔷+1'}
   if((m.boss||R(1,100)<35)&&S.items.length<80){const it=mkItem(m.boss?1:0);S.items.push(it);r+=' 🎁'+itm(it)+lamp(it,c)}r+=reward(m,c);L.push('🏆 勝利！'+r);setTrack(null);sfx('win',.1);if(/🎉/.test(r))sfx('lvl',1.7);else if(/🎁/.test(r))sfx('drop',1.5);if(m.arena){(S.arenas=S.arenas||{})[m.arena]=today()}else{monL.removeLayer(m.mk);mons=mons.filter(x=>x!=m)}}
- else{const[d,t]=dmg(m,eff(c));c.hp-=d;B.tM=d?'-'+d+(t?' '+t:''):'MISS';B.fxM=d?IMG.claw:'';sfx(d?'hurt':'miss',.3);d&&navigator.vibrate&&navigator.vibrate(40);L.push(`${m.em} 反擊 ${d||'MISS'} ${t}`);if(c.hp<=0){c.hp=0;B.over=1;L.push('💀 角色昏厥');setTrack(null);sfx('lose',.4)}}
+ else{const[d,t]=dmg(m,eff(c),.8);c.hp-=d;B.tM=d?'-'+d+(t?' '+t:''):'MISS';B.fxM=d?IMG.claw:'';sfx(d?'hurt':'miss',.3);d&&navigator.vibrate&&navigator.vibrate(40);L.push(`${m.em} 反擊 ${d||'MISS'} ${t}`);if(c.hp<=0){c.hp=0;c.fd=Date.now();B.over=1;L.push('💀 角色昏厥');setTrack(null);sfx('lose',.4)}}
  save();hud();drawB();queueAuto()}
 
 /* ===== 1–8 人房間（PeerJS，房主為權威） ===== */
@@ -359,5 +365,5 @@ function drawRoom(){if(!room||(panel!='room'&&$('#sheet').hidden==0&&panel!='roo
  `<div id="log" style="height:110px;flex:none">${(st.log||[]).join('<br>')}</div>`+(st.ph=='end'?`<p><b>🏆 勝者：${esc(st.win)}</b></p>`:'')+
  (room.host&&st.ph!='play'?`<button class="b" onclick="startRoom()">${st.ph=='end'?'再來一局':'開始'}</button>`:'')+`<button class="b g" onclick="closeRoom()">離開房間</button>`,'room')}
 
-document.querySelectorAll('nav button b').forEach((b,i)=>b.innerHTML=`<img src="${IMG.nav[i]}">`);setTrack('map');login();hud();updMe();renderPh();setInterval(()=>{if(me&&mons.length<7)mkMon(R(1,100)<10)},45000);
+document.querySelectorAll('nav button b').forEach((b,i)=>b.innerHTML=`<img src="${IMG.nav[i]}">`);setTrack('map');login();regen();setInterval(regen,10000);document.addEventListener('visibilitychange',regen);hud();updMe();renderPh();setInterval(()=>{if(me&&mons.length<7)mkMon(R(1,100)<10)},45000);
 </script></body></html>
