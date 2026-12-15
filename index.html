@@ -184,14 +184,24 @@ function addShop(s){const ll=s.ll;
     return`<b>${esc(s.n)}</b><br>距離 ${d} m<br><button class="b" ${(d>100||cd)?'disabled':''} onclick="supply('${s.id}')">${cd?'冷卻中':d>100?'需在100m內':'補給'}</button>`}).addTo(shopL)}
 function fakeShops(){lastFetch=me;shopL.clearLayers();shops=[];const k=111320*Math.cos(me[0]*Math.PI/180);
  [[30,40],[-90,20],[150,-60],[-60,-70]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],b:BR[i],n:BR[i].k+' 測試店'};shops.push(s);addShop(s)});toast('測試模式：已生成 4 間假超商')}
-async function fetchShops(){lastFetch=me;
- const a=`(around:1500,${me[0]},${me[1]})`,n='7-?(11|ELEVEN)|統一超商|全家|Family ?Mart|萊爾富|Hi-?Life|OK ?(超商|mart)|來來超商',q=`[out:json][timeout:20];(nwr["shop"="convenience"]["name"~"${n}",i]${a};nwr["shop"="convenience"]["brand"~"${n}",i]${a};);out center;`;
- try{const j=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)})).json();
-  shopL.clearLayers();const seen={};shops=[];
-  j.elements.forEach(e=>{const ll=e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon];const b=brandOf(e.tags||{}),key=e.type+e.id;if(!ll[0]||!b||seen[key])return;seen[key]=1;
-   const s={id:e.type[0]+e.id,ll,b,n:(e.tags&&e.tags.name)||b.k};shops.push(s);
-   addShop(s)});
-  toast('找到 '+shops.length+' 間超商')}catch(e){toast('超商資料載入失敗')}}
+const OP=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+let shopBusy=false,shopRetry=0;
+async function fetchShops(){if(shopBusy||Date.now()<shopRetry)return;shopBusy=true;const at=me;
+ const a=`(around:1500,${at[0]},${at[1]})`,n='7-?(11|ELEVEN)|統一超商|全家|Family ?Mart|萊爾富|Hi-?Life|OK ?(超商|mart)|來來超商',q=`[out:json][timeout:20];(nwr["name"~"${n}",i]${a};nwr["brand"~"${n}",i]${a};);out center;`;
+ let err='';
+ for(const url of OP){const c=new AbortController(),tm=setTimeout(()=>c.abort(),25000);
+  try{const r=await fetch(url,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});
+   if(!r.ok)throw Error('HTTP '+r.status);
+   const j=await r.json();if(j.remark&&!j.elements.length)throw Error('伺服器逾時');
+   shopL.clearLayers();const seen={};shops=[];
+   j.elements.forEach(e=>{const g=e.tags||{},ll=e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon],b=brandOf(g),key=e.type+e.id;
+    if(!ll[0]||!b||seen[key]||(g.shop?g.shop!='convenience':g.amenity||g.highway))return;seen[key]=1;
+    const s={id:e.type[0]+e.id,ll,b,n:g.name||b.k};shops.push(s);addShop(s)});
+   lastFetch=at;shopBusy=false;return toast('找到 '+shops.length+' 間超商')}
+  catch(x){err=x.name=='AbortError'?'連線逾時':x.message}
+  finally{clearTimeout(tm)}}
+ shopBusy=false;shopRetry=Date.now()+60000;setTimeout(()=>{if(!lastFetch||map.distance(me,lastFetch)>800)fetchShops()},61000);
+ toast('超商載入失敗（'+err+'），1 分鐘後重試')}
 function supply(id){const s=shops.find(x=>x.id==id);if(!s||!me||map.distance(me,s.ll)>100)return toast('距離太遠');
  S.shops[id]=Date.now();Q().shop++;sfx('supply');S.hp=Math.min(9,S.hp+2);S.mp=Math.min(9,S.mp+2);save();hud();map.closePopup();toast('補給成功：HP/MP 藥水各 +2')}
 const TEST=/[?&]test/.test(location.search);
