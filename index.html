@@ -172,19 +172,26 @@ function mkMon(boss){const sc=1+S.kills/15,r=R(40,180),t=Math.random()*6.283,k=b
  const m={boss,img:sp[0],em:boss?BOSS[R(0,3)]:MON[R(0,9)],e:sp[1],hp,mhp:hp,at:Math.round(R(8,18)*sc*k),df:Math.round(R(4,12)*sc*k),dx:R(5,15)};
  m.mk=L.marker(p,{icon:L.divIcon({html:`<img class="ms" src="${sp[0]}">`,className:'mk'+(boss?' boss':''),iconSize:[z,z],iconAnchor:[z/2,z/2]})}).on('click',()=>battle(m)).addTo(monL);mons.push(m)}
 function spawn(){monL.clearLayers();mons=[];lastSpawn=me;for(let i=0;i<7;i++)mkMon(i==0&&R(1,100)<35)}
+const BR=[
+ {k:'7-ELEVEN',re:/7-?(11|ELEVEN)|統一超商/i},
+ {k:'全家',re:/全家|Family ?Mart/i,c:'#00843d'},
+ {k:'萊爾富',re:/萊爾富|Hi-?Life/i,c:'#d7262b'},
+ {k:'OK超商',re:/OK ?(超商|mart)|來來超商/i,c:'#e8720c'}];
+const brandOf=t=>BR.find(b=>b.re.test(t.brand||''))||BR.find(b=>b.re.test(t.name||''));
+const shopIcon=b=>b.c?`<div style="width:56px;height:56px;box-sizing:border-box;border-radius:12px;border:3px solid #fff;background:${b.c};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:bold 12px sans-serif;white-space:nowrap"><span style="font-size:22px">🏪</span>${b.k}</div>`:`<img class="ms" src="${IMG.s7}">`;
 function addShop(s){const ll=s.ll;
-   L.marker(ll,{icon:L.divIcon({html:`<img class="ms" src="${IMG.s7}">`,className:'mk',iconSize:[56,56],iconAnchor:[28,28]})}).bindPopup(()=>{const d=me?Math.round(map.distance(me,ll)):'?',cd=S.shops[s.id]>Date.now()-6e5;
+   L.marker(ll,{icon:L.divIcon({html:shopIcon(s.b),className:'mk',iconSize:[56,56],iconAnchor:[28,28]})}).bindPopup(()=>{const d=me?Math.round(map.distance(me,ll)):'?',cd=S.shops[s.id]>Date.now()-6e5;
     return`<b>${esc(s.n)}</b><br>距離 ${d} m<br><button class="b" ${(d>100||cd)?'disabled':''} onclick="supply('${s.id}')">${cd?'冷卻中':d>100?'需在100m內':'補給'}</button>`}).addTo(shopL)}
 function fakeShops(){lastFetch=me;shopL.clearLayers();shops=[];const k=111320*Math.cos(me[0]*Math.PI/180);
- [[30,40],[-90,20],[150,-60]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],n:'7-ELEVEN 測試店'+(i+1)};shops.push(s);addShop(s)});toast('測試模式：已生成 3 間假 7-11')}
+ [[30,40],[-90,20],[150,-60],[-60,-70]].forEach((o,i)=>{const s={id:'t'+i+Math.round(me[0]*1e4),ll:[me[0]+o[0]/111320,me[1]+o[1]/k],b:BR[i],n:BR[i].k+' 測試店'};shops.push(s);addShop(s)});toast('測試模式：已生成 4 間假超商')}
 async function fetchShops(){lastFetch=me;
- const a=`(around:1500,${me[0]},${me[1]})`,q=`[out:json][timeout:20];(nwr["name"~"7-?(11|ELEVEN)|統一超商",i]${a};nwr["brand"~"7-?Eleven|統一超商",i]${a};);out center;`;
+ const a=`(around:1500,${me[0]},${me[1]})`,n='7-?(11|ELEVEN)|統一超商|全家|Family ?Mart|萊爾富|Hi-?Life|OK ?(超商|mart)|來來超商',q=`[out:json][timeout:20];(nwr["shop"="convenience"]["name"~"${n}",i]${a};nwr["shop"="convenience"]["brand"~"${n}",i]${a};);out center;`;
  try{const j=await(await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)})).json();
   shopL.clearLayers();const seen={};shops=[];
-  j.elements.forEach(e=>{const ll=e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon];if(!ll[0]||seen[e.id])return;seen[e.id]=1;
-   const s={id:e.type[0]+e.id,ll,n:(e.tags&&e.tags.name)||'7-ELEVEN'};shops.push(s);
+  j.elements.forEach(e=>{const ll=e.center?[e.center.lat,e.center.lon]:[e.lat,e.lon];const b=brandOf(e.tags||{}),key=e.type+e.id;if(!ll[0]||!b||seen[key])return;seen[key]=1;
+   const s={id:e.type[0]+e.id,ll,b,n:(e.tags&&e.tags.name)||b.k};shops.push(s);
    addShop(s)});
-  toast('找到 '+shops.length+' 間 7-11')}catch(e){toast('7-11 資料載入失敗')}}
+  toast('找到 '+shops.length+' 間超商')}catch(e){toast('超商資料載入失敗')}}
 function supply(id){const s=shops.find(x=>x.id==id);if(!s||!me||map.distance(me,s.ll)>100)return toast('距離太遠');
  S.shops[id]=Date.now();Q().shop++;sfx('supply');S.hp=Math.min(9,S.hp+2);S.mp=Math.min(9,S.mp+2);save();hud();map.closePopup();toast('補給成功：HP/MP 藥水各 +2')}
 const TEST=/[?&]test/.test(location.search);
@@ -248,7 +255,7 @@ function P_shop(){openS(`<h3>商店　💰${S.gold}</h3>`+[['hp','🧪 HP藥水'
  `<h3>出售裝備</h3>`+(S.items.filter(i=>!isEq(i)).map(i=>`<div class="row"><div style="flex:1">${itm(i)}</div><button class="b g" onclick="sell('${i.id}')">賣 ${price(i)}💰</button></div>`).join('')||'<small>沒有可出售的裝備（已裝備的不能賣）</small>'),'shop')}
 function buy(k,p){if(S.gold<p)return toast('金幣不足');if(k=='rev')S.cards.forEach(c=>{c.hp=c.mhp;c.mp=c.mmp});else{if(S[k]>=9)return toast('藥水已達上限');S[k]++}S.gold-=p;sfx('coin');save();hud();P_shop()}
 function sell(id){const i=S.items.find(x=>x.id==id);if(!i)return;S.gold+=price(i);sfx('coin');S.items=S.items.filter(x=>x!=i);save();hud();P_shop()}
-const QS=[['kill','擊敗 10 隻怪獸',10,'💰100',()=>{S.gold+=100}],['walk','步行 500 公尺',500,'💰80 + 🧪1',()=>{S.gold+=80;S.hp=Math.min(9,S.hp+1)}],['shop','7-11 補給 1 次',1,'💰60 + 🔷2',()=>{S.gold+=60;S.mp=Math.min(9,S.mp+2)}]];
+const QS=[['kill','擊敗 10 隻怪獸',10,'💰100',()=>{S.gold+=100}],['walk','步行 500 公尺',500,'💰80 + 🧪1',()=>{S.gold+=80;S.hp=Math.min(9,S.hp+1)}],['shop','超商補給 1 次',1,'💰60 + 🔷2',()=>{S.gold+=60;S.mp=Math.min(9,S.mp+2)}]];
 function P_quest(){const q=Q();openS(`<h3>每日任務</h3>`+QS.map((x,i)=>{const v=Math.min(x[2],Math.floor(q[x[0]])),ok=v>=x[2],cl=q.claim[i];
  return`<div class="row"><div style="flex:1"><b>${x[1]}</b>${bar(v,x[2],'#ffb83d')}<small>${v}/${x[2]}　獎勵 ${x[3]}</small></div><button class="b" ${(!ok||cl)?'disabled':''} onclick="claimQ(${i})">${cl?'已領':'領取'}</button></div>`}).join('')+
  `<p><small>累計步行 ${Math.round(S.walk||0)} m｜每步行 100m，出戰角色回復 5% HP、3% MP</small></p>`,'quest')}
